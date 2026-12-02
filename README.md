@@ -1,25 +1,28 @@
-# VinSport - Website Bán Hàng Thể Thao
+# VinSport - Website Bán Đồ Thể Thao
 
-Dự án Bài tập lớn Cơ sở dữ liệu.
+VinSport là website bán quần áo, giày và phụ kiện thể thao trực tuyến, tích hợp lưu trữ và sao lưu dữ liệu tự động trên đám mây AWS.
 
-## Yêu cầu hệ thống
-- Node.js (phiên bản 18 trở lên)
-- Microsoft SQL Server (tài khoản `sa`, mật khẩu mặc định: `123456`)
+## Tính năng chính
 
-## Hướng dẫn cài đặt và chạy
+- **Khách hàng:** Xem sản phẩm, chọn size/màu, đặt hàng, đăng nhập an toàn và nhận email xác nhận.
+- **Quản trị viên (Admin):** Quản lý sản phẩm, đơn hàng, khách hàng, xem thống kê doanh thu và khôi phục dữ liệu khi xóa/sửa nhầm.
 
-### Bước 1: Cài đặt thư viện
-Nhấp đúp chuột vào file `cai_dat.bat` tại thư mục gốc. Hệ thống sẽ tự động tạo cấu hình `.env` và cài đặt toàn bộ thư viện cho Backend và Frontend.
+## Công nghệ AWS sử dụng
 
-*(Hoặc mở Terminal chạy thủ công: `cd backend && npm install` và `cd ../frontend && npm install`).*
+- **Amazon S3:** Lưu ảnh sản phẩm và sao lưu toàn bộ dữ liệu (hỗ trợ khôi phục theo mốc thời gian).
+- **Amazon DynamoDB:** Lưu giỏ hàng, sản phẩm vừa xem và nhật ký thao tác để hoàn tác nhanh.
+- **Amazon Cognito:** Xác thực đăng nhập người dùng.
+- **AWS SQS & SNS:** Gửi email đơn hàng và cảnh báo hệ thống chạy ngầm.
+- **Apache Airflow:** Tự động đồng bộ dữ liệu sang S3 mỗi 5 phút.
 
-### Bước 2: Khởi động hệ thống
-Nhấp đúp chuột vào file `VinSport_Manager.hta`:
-1. Bấm nút **Nạp / Khởi tạo toàn bộ CSDL** (chỉ cần bấm 1 lần đầu để nạp bảng và dữ liệu mẫu).
-2. Bấm nút **Khởi động Website Bán Hàng** để mở trang web tại `http://localhost:5173`.
-3. Bật/tắt luồng Airflow (Docker) trực tiếp trên bảng điều khiển khi cần phân tích dữ liệu.
+## Cách chạy dự án
 
-## Tính năng dữ liệu nổi bật
-- Tự động sao lưu dữ liệu đơn hàng, sản phẩm, người dùng lên Amazon S3.
-- Tích hợp pipeline ETL tự động chuyển đổi dữ liệu đơn hàng sang định dạng Parquet trên Data Lakehouse qua Apache Airflow (5 phút/lần).
-- Thống kê, phân tích và trực quan hóa dữ liệu kinh doanh tương tác trực tiếp trên giao diện Quản trị (Admin Analytics).
+1. **Mở Website:** Bấm đúp vào file `VinSport_Manager.hta` rồi chọn **Start Local** (hoặc **Start Public**).
+2. **Mở Airflow (tùy chọn):** Bấm đúp vào file `start_airflow.bat`, sau đó vào `http://localhost:8080`.
+
+## Thư mục chính
+
+- `frontend/` - Giao diện website
+- `backend/` - Máy chủ xử lý dữ liệu và kết nối AWS
+- `data/` - File tạo cơ sở dữ liệu SQL Server
+- `etl/` và `dags/` - Tiến trình tự động sao lưu lên AWS S3

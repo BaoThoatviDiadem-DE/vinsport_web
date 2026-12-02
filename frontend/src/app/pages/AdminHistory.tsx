@@ -20,6 +20,7 @@ import {
   X,
   Layers,
   ArrowRight,
+  CloudDownload,
 } from "lucide-react";
 import api from "../api/api";
 import toast from "react-hot-toast";
@@ -263,6 +264,34 @@ export default function AdminHistory() {
     }
   };
 
+  // Khôi phục từ AWS S3 Backup
+  const [showS3RestoreModal, setShowS3RestoreModal] = useState(false);
+  const [isRestoringS3, setIsRestoringS3] = useState(false);
+  const [s3RestoreBefore, setS3RestoreBefore] = useState("");
+
+  const handleRestoreFromS3 = async () => {
+    try {
+      setIsRestoringS3(true);
+      const res = await api.post("/admin/history/restore-s3", {
+        type: "all",
+        includeDeleted: true,
+        before: s3RestoreBefore ? new Date(s3RestoreBefore).toISOString() : null,
+      });
+      toast.success(
+        res?.message || "Đã khôi phục dữ liệu từ AWS S3 về SQL Server thành công!"
+      );
+      setShowS3RestoreModal(false);
+      await loadHistory();
+    } catch (err: any) {
+      console.error("Lỗi khôi phục từ S3:", err);
+      toast.error(
+        err?.response?.data?.message || "Không thể khôi phục dữ liệu từ AWS S3."
+      );
+    } finally {
+      setIsRestoringS3(false);
+    }
+  };
+
   // Thực hiện xóa vĩnh viễn nhiều bản ghi khỏi lịch sử
   const handleBatchDeleteHistory = async () => {
     if (selectedIds.size === 0) return;
@@ -295,6 +324,14 @@ export default function AdminHistory() {
             </h1>
           </div>
         </div>
+        <button
+          onClick={() => setShowS3RestoreModal(true)}
+          disabled={isRestoringS3}
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white text-sm font-bold shadow-sm transition-all cursor-pointer"
+        >
+          <CloudDownload className="w-4 h-4" />
+          Khôi phục từ AWS S3
+        </button>
       </div>
 
       {/* KPI Stats Row */}
@@ -1043,6 +1080,81 @@ export default function AdminHistory() {
                   <>
                     <Trash2 className="w-3.5 h-3.5" />
                     <span>Xác nhận xóa</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Modal Khôi phục từ AWS S3 */}
+      {showS3RestoreModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+          <div className="bg-white rounded-2xl shadow-xl border border-slate-100 w-full max-w-md overflow-hidden">
+            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+                  <CloudDownload className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-slate-900">
+                    Khôi phục từ AWS S3
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    Đồng bộ Users, Products, Orders về SQL Server
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => !isRestoringS3 && setShowS3RestoreModal(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-4">
+              <div>
+                <label className="block text-sm font-semibold text-slate-700 mb-1.5">
+                  Chọn mốc thời gian cần khôi phục (tùy chọn)
+                </label>
+                <input
+                  type="datetime-local"
+                  value={s3RestoreBefore}
+                  onChange={(e) => setS3RestoreBefore(e.target.value)}
+                  className="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm text-slate-800 outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                />
+                <p className="text-xs text-slate-500 mt-1.5">
+                  Để trống để lấy bản mới nhất (bao gồm cả dữ liệu đã xóa nhờ S3 Versioning), hoặc chọn ngày giờ cụ thể để tua ngược toàn bộ hệ thống về mốc đó.
+                </p>
+              </div>
+            </div>
+
+            <div className="px-6 py-4 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-2.5">
+              <button
+                type="button"
+                disabled={isRestoringS3}
+                onClick={() => setShowS3RestoreModal(false)}
+                className="px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-sm font-semibold transition-colors cursor-pointer disabled:opacity-50"
+              >
+                Hủy
+              </button>
+              <button
+                type="button"
+                disabled={isRestoringS3}
+                onClick={handleRestoreFromS3}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold shadow-sm transition-colors cursor-pointer disabled:opacity-60"
+              >
+                {isRestoringS3 ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Đang khôi phục...</span>
+                  </>
+                ) : (
+                  <>
+                    <CloudDownload className="w-4 h-4" />
+                    <span>Đồng ý</span>
                   </>
                 )}
               </button>

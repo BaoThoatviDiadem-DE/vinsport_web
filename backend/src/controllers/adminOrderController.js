@@ -1,5 +1,5 @@
 const { sql, poolPromise } = require("../db");
-const { uploadOrderToS3 } = require("../utils/s3Service");
+const { uploadOrderToS3, deleteFromS3 } = require("../utils/s3Service");
 const { sendOrderEmail } = require("../utils/emailService");
 const { sendOrderToQueue } = require("../utils/sqsService");
 const { recordHistory } = require("../utils/historyService");
@@ -259,6 +259,7 @@ const updateAdminOrder = async (req, res) => {
     }
 
     sendOrderToQueue(orderId, "STATUS_UPDATED");
+    uploadOrderToS3(orderId).catch(console.error);
 
     return res.json({
       message: "Cập nhật đơn hàng thành công",
@@ -367,6 +368,7 @@ const updateAdminOrderStatus = async (req, res) => {
     }
 
     sendOrderToQueue(orderId, "STATUS_UPDATED");
+    uploadOrderToS3(orderId).catch(console.error);
 
     return res.json({
       message: "Cập nhật trạng thái đơn hàng thành công",
@@ -480,6 +482,7 @@ const updateAdminPaymentStatus = async (req, res) => {
     }
 
     sendOrderToQueue(orderId, "STATUS_UPDATED");
+    uploadOrderToS3(orderId).catch(console.error);
 
     return res.json({
       message: "Cập nhật trạng thái thanh toán thành công",
@@ -545,6 +548,8 @@ const deleteAdminOrder = async (req, res) => {
       DELETE FROM OrderDetails WHERE order_id = @oid;
       DELETE FROM Orders WHERE order_id = @oid;
     `);
+
+    deleteFromS3("order", orderId).catch(console.error);
 
     return res.json({ success: true, message: "Đã xóa đơn hàng thành công" });
   } catch (error) {
@@ -612,6 +617,7 @@ const deleteAdminOrdersBatch = async (req, res) => {
         DELETE FROM OrderDetails WHERE order_id = @oid;
         DELETE FROM Orders WHERE order_id = @oid;
       `);
+      deleteFromS3("order", oid).catch(console.error);
     }
 
     return res.json({ success: true, message: `Đã xóa thành công ${cleanIds.length} đơn hàng!` });

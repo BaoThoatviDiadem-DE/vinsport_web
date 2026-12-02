@@ -345,8 +345,10 @@ router.post("/orders", async (req, res) => {
     // Backup thông tin khách hàng lên Amazon S3 (nếu có thay đổi)
     uploadUserToS3(userId);
 
+    // Đồng bộ đơn hàng mới lên Amazon S3 ngay lập tức
+    uploadOrderToS3(orderId).catch(console.error);
+
     // Đẩy sự kiện đơn hàng mới vào hàng đợi Amazon SQS
-    // Worker sẽ xử lý gửi email xác nhận và backup đơn hàng sang S3 bất đồng bộ
     sendOrderToQueue(orderId, "NEW_ORDER");
 
     return res.status(201).json({
@@ -753,6 +755,9 @@ router.put("/orders/:id/cancel", verifyToken, async (req, res) => {
     }
 
     await transaction.commit();
+
+    // Cập nhật ngay trạng thái hủy đơn lên Amazon S3
+    uploadOrderToS3(orderId).catch(console.error);
 
     // Đẩy sự kiện hủy đơn vào hàng đợi Amazon SQS
     sendOrderToQueue(orderId, "CANCELLED");

@@ -14,18 +14,35 @@ default_args = {
 }
 
 with DAG(
-    'vinsport_orders_pipeline',
+    'vinsport_lakehouse_and_backup_pipeline',
     default_args=default_args,
-    description='Pipeline trích xuất và đồng bộ dữ liệu đơn hàng sang Data Lakehouse (Amazon S3)',
+    description='Pipeline sao lưu Products, Users và đồng bộ Đơn hàng sang AWS S3 Lakehouse (Tự động mỗi 5 phút)',
     schedule_interval=timedelta(minutes=5), # Tự động chạy mỗi 5 phút
     catchup=False,
-    tags=['vinsport', 'etl'],
+    tags=['vinsport', 'backup_s3', 'etl_lakehouse'],
 ) as dag:
 
-    # Khối lượng công việc: Chạy file trích xuất và xử lý dữ liệu đẩy lên S3 Lakehouse
-    run_etl = BashOperator(
+    # Task 1: Sao lưu toàn bộ Sản phẩm (Products) sang s3://<bucket>/backup/products/
+    backup_products = BashOperator(
+        task_id='backup_products_to_s3',
+        bash_command='python etl_backup_products_users.py --type products',
+        cwd='/opt/airflow/vinsp/etl',
+    )
+
+    # Task 2: Sao lưu toàn bộ Người dùng (Users) sang s3://<bucket>/backup/users/
+    backup_users = BashOperator(
+        task_id='backup_users_to_s3',
+        bash_command='python etl_backup_products_users.py --type users',
+        cwd='/opt/airflow/vinsp/etl',
+    )
+
+    # Task 3: Trích xuất và xử lý dữ liệu Đơn hàng (Orders) sang Data Lakehouse Parquet
+    run_orders_etl = BashOperator(
         task_id='extract_transform_load_orders',
         bash_command='python etl_orders.py',
         cwd='/opt/airflow/vinsp/etl',
     )
 
+    # Thứ tự thực thi trong quy trình:
+    # 2 task backup Products và Users chạy song song trước, sau đó chạy ETL Orders
+    [backup_products, backup_users] >> run_orders_etl

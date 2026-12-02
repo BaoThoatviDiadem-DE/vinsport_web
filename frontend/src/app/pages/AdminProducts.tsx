@@ -72,8 +72,8 @@ const emptyForm: Product = {
   brand: "",
   image: "",
   stock: "",
-  sizes: [],
-  colors: [],
+  sizes: "",
+  colors: "",
 };
 
 function toArray(data: unknown): any[] {
@@ -542,28 +542,6 @@ export default function AdminProducts() {
   ) => {
     const { name, value } = e.target;
 
-    if (name === "sizes") {
-      setForm((prev) => ({
-        ...prev,
-        sizes: value
-          .split(",")
-          .map((s) => s.trim())
-          .filter(Boolean),
-      }));
-      return;
-    }
-
-    if (name === "colors") {
-      setForm((prev) => ({
-        ...prev,
-        colors: value
-          .split(",")
-          .map((c) => c.trim())
-          .filter(Boolean),
-      }));
-      return;
-    }
-
     setForm((prev) => ({
       ...prev,
       [name]: value,
@@ -575,8 +553,12 @@ export default function AdminProducts() {
     setEditingId(product.id ?? null);
     setForm({
       ...product,
-      sizes: Array.isArray(product.sizes) ? product.sizes : [],
-      colors: Array.isArray(product.colors) ? product.colors : [],
+      sizes: Array.isArray(product.sizes)
+        ? product.sizes.join(", ")
+        : (product.sizes || ""),
+      colors: Array.isArray(product.colors)
+        ? product.colors.map((c: any) => (typeof c === "object" ? c.name : c)).join(", ")
+        : (product.colors || ""),
     });
     setHasSubmitted(false);
     setIsProductModalOpen(true);
@@ -602,12 +584,12 @@ export default function AdminProducts() {
       sizes: Array.isArray(form.sizes)
         ? form.sizes
         : typeof form.sizes === "string"
-          ? (form.sizes as string).split(",").map((s) => s.trim()).filter(Boolean)
+          ? (form.sizes as string).split(/[,;]/).map((s) => s.trim()).filter(Boolean)
           : [],
       colors: Array.isArray(form.colors)
         ? form.colors
         : typeof form.colors === "string"
-          ? (form.colors as string).split(",").map((c) => c.trim()).filter(Boolean)
+          ? (form.colors as string).split(/[,;]/).map((c) => c.trim()).filter(Boolean)
           : [],
       description: form.description?.trim() || "",
     };
@@ -2051,7 +2033,7 @@ export default function AdminProducts() {
                   </label>
                   <input
                     name="sizes"
-                    value={Array.isArray(form.sizes) ? form.sizes.join(", ") : ""}
+                    value={typeof form.sizes === "string" ? form.sizes : Array.isArray(form.sizes) ? form.sizes.join(", ") : ""}
                     onChange={handleChange}
                     placeholder="Ví dụ: S, M, L, XL hoặc 40, 41, 42"
                     className={`w-full border rounded-xl px-4 py-3 outline-none text-sm transition-all ${hasSubmitted && fieldErrors.sizes
@@ -2072,7 +2054,7 @@ export default function AdminProducts() {
                   </label>
                   <input
                     name="colors"
-                    value={Array.isArray(form.colors) ? form.colors.join(", ") : ""}
+                    value={typeof form.colors === "string" ? form.colors : Array.isArray(form.colors) ? form.colors.join(", ") : ""}
                     onChange={handleChange}
                     placeholder="Ví dụ: Đen, Trắng, Đỏ, Xanh"
                     className={`w-full border rounded-xl px-4 py-3 outline-none text-sm transition-all ${hasSubmitted && fieldErrors.colors

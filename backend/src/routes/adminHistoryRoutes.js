@@ -6,12 +6,16 @@ const {
   restoreAdminHistoryItem,
   deleteAdminHistoryItem,
   deleteAdminHistoryBatch,
+  restoreFromS3Backup,
 } = require("../controllers/adminHistoryController");
 
 const { verifyToken, requireAdmin } = require("../middlewares/authMiddleware");
 
 // Lấy danh sách lịch sử dữ liệu
 router.get("/", verifyToken, requireAdmin, getAdminHistory);
+
+// Khôi phục dữ liệu từ AWS S3 Backup (Disaster Recovery)
+router.post("/restore-s3", verifyToken, requireAdmin, restoreFromS3Backup);
 
 // Khôi phục bản ghi từ snapshot
 router.post("/:id/restore", verifyToken, requireAdmin, restoreAdminHistoryItem);

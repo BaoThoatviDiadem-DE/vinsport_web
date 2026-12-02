@@ -9,7 +9,7 @@ $ErrorActionPreference = "Stop"
 # ---------------------------------------------------------
 # VINSPORT PROCESS MANAGER
 # Backend: 5000 | Frontend: 5173
-# Public access: Cloudflare Quick Tunnel
+# Public access: ngrok Tunnel
 # ---------------------------------------------------------
 
 $Root = (Resolve-Path $PSScriptRoot).Path
@@ -135,7 +135,7 @@ function Stop-Tunnel {
     $remaining = @()
 
     foreach ($item in $script:State.Processes) {
-        if ($item.Role -eq "Cloudflare Tunnel") {
+        if ($item.Role -eq "ngrok Tunnel" -or $item.Role -eq "Cloudflare Tunnel") {
             Stop-ManagedProcess $item
         }
         else {
@@ -143,18 +143,24 @@ function Stop-Tunnel {
         }
     }
 
+    # Đảm bảo tắt sạch mọi tiến trình ngrok còn chạy ngầm
+    Get-Process -Name ngrok -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+
     $script:State.Processes = $remaining
     $script:State.PublicUrl = ""
     $script:State.Mode = "Local"
     Save-State
 
-    Write-Host "Cloudflare Tunnel stopped."
+    Write-Host "ngrok Tunnel stopped."
 }
 
 function Stop-VinSport {
     foreach ($item in @($script:State.Processes)) {
         Stop-ManagedProcess $item
     }
+
+    # Đảm bảo tắt sạch mọi tiến trình ngrok còn chạy ngầm
+    Get-Process -Name ngrok -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 
     $script:State = New-State
     Save-State
@@ -231,8 +237,8 @@ function Start-Frontend {
     Write-Host "Starting Frontend..."
 
     if ($Hostname) {
-        if ($Hostname -notmatch '^[a-z0-9-]+\.trycloudflare\.com$') {
-            throw "Hostname Quick Tunnel không hợp lệ."
+        if ($Hostname -notmatch '^[a-z0-9-.]+$') {
+            throw "Hostname Tunnel không hợp lệ."
         }
 
         $command = 'set "__VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS=' +
@@ -254,29 +260,29 @@ function Start-Frontend {
     Write-Host "Frontend ready."
 }
 
-function Start-CloudflareTunnel {
-    Write-Host "Creating Cloudflare Quick Tunnel..."
+function Start-NgrokTunnel {
+    Write-Host "Creating ngrok Tunnel..."
 
-    # Nạp lại PATH mới nhất từ Windows Registry (đảm bảo nhận diện ngay cloudflared vừa cài đặt)
+    # Nạp lại PATH mới nhất từ Windows Registry (đảm bảo nhận diện ngay ngrok)
     try {
         $machinePath = [System.Environment]::GetEnvironmentVariable("Path", "Machine")
         $userPath = [System.Environment]::GetEnvironmentVariable("Path", "User")
         $env:PATH = "$machinePath;$userPath"
     } catch {}
 
-    $cloudflared = Get-Command cloudflared.exe -ErrorAction SilentlyContinue
+    $ngrok = Get-Command ngrok.exe -ErrorAction SilentlyContinue
 
-    if (-not $cloudflared) {
+    if (-not $ngrok) {
         $candidatePaths = @(
-            "C:\Program Files (x86)\cloudflared\cloudflared.exe",
-            "C:\Program Files\cloudflared\cloudflared.exe",
-            (Join-Path $env:LOCALAPPDATA "Microsoft\WinGet\Links\cloudflared.exe"),
-            (Join-Path $env:ProgramFiles "cloudflared\cloudflared.exe")
+            (Join-Path $env:LOCALAPPDATA "Microsoft\WinGet\Links\ngrok.exe"),
+            "C:\Program Files\ngrok\ngrok.exe",
+            (Join-Path $env:ProgramFiles "ngrok\ngrok.exe"),
+            (Join-Path $env:LOCALAPPDATA "ngrok\ngrok.exe")
         )
 
         foreach ($cp in $candidatePaths) {
             if ($cp -and (Test-Path $cp)) {
-                $cloudflared = [PSCustomObject]@{ Source = $cp }
+                $ngrok = [PSCustomObject]@{ Source = $cp }
                 $dir = Split-Path $cp -Parent
                 if ($env:PATH -notlike "*$dir*") {
                     $env:PATH = "$dir;" + $env:PATH
@@ -286,61 +292,89 @@ function Start-CloudflareTunnel {
         }
     }
 
-    if (-not $cloudflared) {
-        $cloudflared = Get-Command cloudflared -ErrorAction Stop
+    if (-not $ngrok) {
+        $ngrok = Get-Command ngrok -ErrorAction Stop
     }
 
-    $stdout = Join-Path $LogDir "cloudflared-out.log"
-    $stderr = Join-Path $LogDir "cloudflared-error.log"
+    # Dọn sạch các tiến trình ngrok cũ trước khi tạo tunnel mới để tránh xung đột ERR_NGROK_6030
+    Get-Process -Name ngrok -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+    Start-Sleep -Milliseconds 500
+
+    $stdout = Join-Path $LogDir "ngrok-out.log"
+    $stderr = Join-Path $LogDir "ngrok-error.log"
 
     Remove-Item $stdout, $stderr -Force -ErrorAction SilentlyContinue
 
     $process = Start-Process `
-        -FilePath $cloudflared.Source `
-        -ArgumentList @("tunnel", "--url", "http://127.0.0.1:5173") `
+        -FilePath $ngrok.Source `
+        -ArgumentList @("http", "5173", "--log=stdout") `
         -RedirectStandardOutput $stdout `
         -RedirectStandardError $stderr `
         -WindowStyle Hidden `
         -PassThru
 
-    Register-Process -Process $process -Role "Cloudflare Tunnel"
+    Register-Process -Process $process -Role "ngrok Tunnel"
 
     $timer = [Diagnostics.Stopwatch]::StartNew()
+    $publicUrl = $null
     $hostname = $null
 
     while ($timer.Elapsed.TotalSeconds -lt 60) {
         if ($process.HasExited) {
-            throw "Cloudflare Tunnel đã thoát. Kiểm tra cloudflared-error.log."
+            $errContent = ""
+            if (Test-Path $stderr) { $errContent += Get-Content $stderr -Raw -ErrorAction SilentlyContinue }
+            if (Test-Path $stdout) { $errContent += Get-Content $stdout -Raw -ErrorAction SilentlyContinue }
+            throw "ngrok Tunnel đã thoát ($errContent). Kiểm tra ngrok authtoken hoặc ngrok-error.log."
         }
 
-        $content = ""
-
-        foreach ($file in @($stdout, $stderr)) {
-            if (Test-Path $file) {
-                $content += Get-Content $file -Raw -ErrorAction SilentlyContinue
+        # 1. Thử lấy từ ngrok Local Web API
+        try {
+            $res = Invoke-RestMethod -Uri "http://127.0.0.1:4040/api/tunnels" -TimeoutSec 2 -ErrorAction Stop
+            if ($res.tunnels -and $res.tunnels.Count -gt 0) {
+                $publicUrl = $res.tunnels[0].public_url
+                if ($publicUrl) {
+                    $hostname = ([uri]$publicUrl).Host
+                    break
+                }
             }
         }
+        catch {}
 
-        $match = [regex]::Match(
-            $content,
-            'https://[a-z0-9-]+\.trycloudflare\.com'
-        )
+        # 2. Thử đọc từ log output của ngrok
+        if (-not $hostname) {
+            $content = ""
+            foreach ($file in @($stdout, $stderr)) {
+                if (Test-Path $file) {
+                    $content += Get-Content $file -Raw -ErrorAction SilentlyContinue
+                }
+            }
 
-        if ($match.Success) {
-            $hostname = ([uri]$match.Value).Host
-            break
-        }       
+            $match = [regex]::Match(
+                $content,
+                'https://[a-z0-9-.]+\.ngrok(-free)?\.(app|io)'
+            )
+
+            if ($match.Success) {
+                $publicUrl = $match.Value
+                $hostname = ([uri]$publicUrl).Host
+                break
+            }
+        }
 
         Start-Sleep -Milliseconds 500
     }
 
     if (-not $hostname) {
-        throw "Không lấy được URL Quick Tunnel trong 60 giây."
+        throw "Không lấy được URL ngrok Tunnel trong 60 giây."
     }
 
     Write-Host "Public hostname: $hostname"
+    Write-Host "Public URL: $publicUrl"
 
-    return $hostname
+    return @{
+        Hostname = $hostname
+        PublicUrl = $publicUrl
+    }
 }
 
 function Start-VinSport {
@@ -356,8 +390,9 @@ function Start-VinSport {
         $publicUrl = ""
 
         if ($PublicMode) {
-            $hostname = Start-CloudflareTunnel
-            $publicUrl = "https://$hostname"
+            $tunnelInfo = Start-NgrokTunnel
+            $hostname = $tunnelInfo.Hostname
+            $publicUrl = $tunnelInfo.PublicUrl
         }
 
         Start-Frontend -Hostname $hostname

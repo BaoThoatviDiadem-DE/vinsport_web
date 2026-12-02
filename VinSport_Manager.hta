@@ -333,7 +333,7 @@
                 var service = locator.ConnectServer(".", "root\\cimv2");
 
                 var processes = service.ExecQuery(
-                    "SELECT ProcessId, CommandLine FROM Win32_Process WHERE Name='cloudflared.exe'"
+                    "SELECT ProcessId, CommandLine FROM Win32_Process WHERE Name='ngrok.exe' OR Name='cloudflared.exe'"
                 );
 
                 var item = new Enumerator(processes);
@@ -342,7 +342,7 @@
                     var process = item.item();
                     var command = String(process.CommandLine || "");
 
-                    if (command.indexOf("tunnel --url http://127.0.0.1:5173") >= 0) {
+                    if (command.indexOf("5173") >= 0 || command.indexOf("ngrok") >= 0 || command.indexOf("cloudflared") >= 0) {
                         return true;
                     }
                 }
@@ -461,7 +461,7 @@
 
             showMessage(
                 mode == "Public"
-                ? "Đang khởi động Backend, Cloudflare Tunnel và Frontend..."
+                ? "Đang khởi động Backend, ngrok Tunnel và Frontend..."
                 : "Đang khởi động Backend và Frontend..."
             );
 
@@ -488,11 +488,11 @@
 
         function stopTunnel() {
             if (!tunnelReady) {
-                alert("Cloudflare Tunnel hiện không chạy.");
+                alert("ngrok Tunnel hiện không chạy.");
                 return;
             }
 
-            if (!confirm("Dừng Cloudflare Tunnel? Backend và Frontend vẫn tiếp tục chạy.")) {
+            if (!confirm("Dừng ngrok Tunnel? Backend và Frontend vẫn tiếp tục chạy.")) {
                 return;
             }
 
@@ -656,7 +656,7 @@
                 </div>
 
                 <div class="status-row">
-                    <span>Cloudflare Tunnel</span>
+                    <span>ngrok Tunnel</span>
                     <span id="tunnel-status" class="status-value checking">Checking...</span>
                 </div>
 

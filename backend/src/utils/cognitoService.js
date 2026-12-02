@@ -34,9 +34,9 @@ async function callCognitoAPI(target, payload) {
     } else if (errorType === "UserNotConfirmedException") {
       friendlyMessage = "Tài khoản chưa được xác minh mã email.";
     } else if (errorType === "NotAuthorizedException") {
-      friendlyMessage = "Email hoặc mật khẩu không chính xác.";
+      friendlyMessage = "Tên đăng nhập hoặc mật khẩu không chính xác.";
     } else if (errorType === "UserNotFoundException") {
-      friendlyMessage = "Không tìm thấy tài khoản với email này.";
+      friendlyMessage = "Tài khoản không tồn tại.";
     } else if (errorType === "LimitExceededException" || errorType === "TooManyRequestsException") {
       friendlyMessage = "Bạn đã thử quá nhiều lần, vui lòng đợi một lát rồi thử lại.";
     } else if (errorType === "InvalidParameterException") {

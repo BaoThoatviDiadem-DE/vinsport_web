@@ -46,7 +46,7 @@ CREATE TABLE Categories (
 );
 
 -- ======================
--- 🔥 COLORS (NEW)
+-- COLORS (NEW)
 -- ======================
 CREATE TABLE Colors (
     color_id INT IDENTITY PRIMARY KEY,
@@ -55,7 +55,7 @@ CREATE TABLE Colors (
 );
 
 -- ======================
--- 🔥 SIZES (NEW)
+-- SIZES (NEW)
 -- ======================
 CREATE TABLE Sizes (
     size_id INT IDENTITY PRIMARY KEY,
@@ -83,7 +83,7 @@ CREATE TABLE Products (
 );
 
 -- ======================
--- 🔥 PRODUCT VARIANTS (UPDATED)
+-- PRODUCT VARIANTS (UPDATED)
 -- ======================
 CREATE TABLE ProductVariants (
     variant_id INT IDENTITY PRIMARY KEY,
@@ -105,7 +105,7 @@ CREATE TABLE ProductVariants (
 );
 
 -- ======================
--- 🔥 SALES (KHUYẾN MÃI)
+-- SALES (KHUYẾN MÃI)
 -- ======================
 CREATE TABLE Sales (
     sale_id INT IDENTITY PRIMARY KEY,
@@ -120,7 +120,7 @@ CREATE TABLE Sales (
 );
 
 -- ======================
--- 🔥 PRODUCT SALES (LIÊN KẾT SẢN PHẨM - SALE)
+-- PRODUCT SALES (LIÊN KẾT SẢN PHẨM - SALE)
 -- ======================
 CREATE TABLE ProductSales (
     product_id INT NOT NULL,

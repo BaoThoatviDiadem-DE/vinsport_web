@@ -6,7 +6,7 @@ const { poolPromise, sql } = require("../db");
 // Mọi email khác khi đăng ký LUÔN LUÔN mặc định 100% là "user"
 const ADMIN_WHITELIST = [
   "chuducnhatminhbongro@gmail.com",
-  "vinsport@gmail.com",
+  "vinsport.inc@gmail.com",
   ...(process.env.ADMIN_EMAILS ? process.env.ADMIN_EMAILS.split(",").map((e) => e.trim().toLowerCase()) : []),
 ];
 
